@@ -1,0 +1,3 @@
+# Streamlit Cloud deployment — install this package and all its declared dependencies.
+# The local `quant` package is defined in pyproject.toml at the repo root.
+.
