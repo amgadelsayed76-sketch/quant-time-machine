@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m pytest*)",
+      "Bash(python -m quant*)",
+      "Bash(python -I*)",
+      "Bash(python -B*)",
+      "Bash(pytest*)",
+      "Bash(ruff*)"
+    ]
+  }
+}

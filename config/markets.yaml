@@ -1,0 +1,42 @@
+markets:
+  us_equities:
+    # CHANGED 2026-11-15 (audit MP-002): `massive` was the primary but its base URL
+    # (api.massivedata.io) does not resolve in DNS, so every live request failed before reaching the
+    # fallback. Alpaca is now the live-API provider (needs ALPACA_API_KEY/SECRET). Daily research data
+    # comes from data/raw CSV files (python -m quant.data.yahoo ...). `massive` stays registered but
+    # unverified: put it back here only after a working endpoint is confirmed.
+    provider: alpaca           # primary
+    fallback: null
+    timeframes: [1m, 5m, 15m, 1h, 4h, 1d, 1w, 1mo]
+    exchanges: [NYSE, NASDAQ]
+    universe_file: data/processed/us_universe.csv
+    calendar: NYSE
+    currency: USD
+    extended_hours: true
+
+  uae_equities:
+    provider: adx_mcp
+    timeframes: [1d, 1h]
+    exchange: ADX
+    universe_file: data/processed/uae_universe.csv
+    calendar: ADX
+    currency: AED
+    session_start_uae: "09:30"
+    session_end_uae: "15:00"
+
+  paper_trading:
+    provider: alpaca
+    mode: paper
+    base_url: https://paper-api.alpaca.markets
+    timeframes: [1m, 5m, 15m, 1h, 4h, 1d]
+
+data:
+  cache_ttl_seconds: 3600
+  cache_format: parquet
+  max_history_years: 10
+  adjust_splits: true
+  adjust_dividends: false
+  min_bars_required: 50       # minimum bars before any signal is generated
+  outlier_wick_ratio: 3.0     # MP-036: a bar is FLAGGED (never deleted) when high/max(open,close) or min(open,close)/low exceeds this
+  report_missing_data: true
+  report_delayed_data: true

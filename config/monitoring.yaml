@@ -1,0 +1,36 @@
+weekly_review:
+  # Informational here; the job itself is started by a scheduler running:
+  #   python -m quant.review --refresh
+  schedule:
+    day: Monday          # weekday on purpose: the user wants no notifications on Saturday/Sunday
+    time: "15:40"        # moved from 10:00 on 2026-11-15 (owner): after the ADX/DFM close; the scheduler adds ~10 min of jitter
+    timezone: Asia/Dubai
+
+  raw_data_dir: data/raw          # one OHLCV CSV per symbol; the universe is whatever is here
+  reports_dir: reports/weekly
+  refresh_data: true              # re-download every symbol in raw_data_dir before measuring (--refresh)
+
+  expected_adx_symbols: [FERTIGLB, EMPOWER, ALPHADHABI]   # reported as missing until their CSVs exist
+
+  # Known limits of specific data files (owner's request 2026-11-15). Printed in the report's data-quality
+  # section so they are read as known limits, not as new faults. They change nothing in the measurements.
+  known_data_limits:
+    SPCX: "recent listing (2026-06-12): about 108 daily bars, far below the 250-bar window - quant levels, walk-forward and Monte Carlo on it are weak evidence; trader-levels stays the reference"
+    CBRS: "recent listing (2026-05-14): about 128 daily bars, below the 250-bar window - same caution as SPCX"
+    USAR: "29 days with zero volume in Yahoo's history (for example 2023-08-07, 2023-09-01, 2023-09-28, 2023-10-02): known vendor gaps, not a new fault; volume-based measures on those days are unreliable"
+    EMPOWER: "exported from IBKR (DFM, 15-min delayed, about 12 months): the 2025-11-20 bar has High 24.68 on a 1.54-1.56 body (x15.8, a bad print) - it is FLAGGED and kept in the raw file; ignore it in ATR / support-resistance; no statistical conclusions on this symbol"
+    FERTIGLB: "exported from IBKR (ADX, 15-min delayed, about 12 months): too short for statistical conclusions (owner's decision 2026-11-15)"
+    ALPHADHABI: "exported from IBKR (ADX symbol ALPHADHAB, 15-min delayed, about 12 months): too short for statistical conclusions (owner's decision 2026-11-15)"
+    QBTS: "bars before 2022-08-08 (the SPAC shell) are dropped at load time through data/raw/history_start.json"
+
+  thresholds:
+    max_stale_days: 4             # last bar older than this is flagged (covers a long weekend)
+    min_pooled_trades: 150        # below this, confidence intervals are too wide to rank strategies
+    noise_sigma: 2.0              # a change counts as real only beyond this many standard errors
+    anomalous_move_pct: 0.25      # daily moves above this are listed for manual verification
+    anomalous_move_count: 5       # ...when a symbol has at least this many of them
+
+  walk_forward_grids:
+    trend_pullback: {rsi_max: [40, 50], atr_mult: [1.5, 2.0, 3.0]}
+    support_bounce: {touch_tol: [0.005, 0.01, 0.02], atr_buffer: [0.5, 1.0]}
+    smart_money_ob: {reward_risk: [2.0, 2.5, 3.0], require_fvg: [true, false]}

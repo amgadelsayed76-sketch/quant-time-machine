@@ -1,0 +1,20 @@
+# UAE symbols whose daily history comes from IBKR (read-only get_price_history through the chat/scheduled-task
+# connector), not from Yahoo. MP-036, maintenance 2026-11-15. The CSV name is the key; ibkr_symbol is IBKR's name.
+# Only symbols listed here can be written by `python -m quant.data.ibkr_import`.
+# IBKR serves these exchanges with a 15-minute delay (top_status FROZEN_DELAYED) and about 12-15 months of daily bars.
+ibkr_symbols:
+  FERTIGLB:
+    ibkr_symbol: FERTIGLB
+    contract_id: 789881764
+    exchange: ADX
+    currency: AED
+  EMPOWER:
+    ibkr_symbol: EMPOWER
+    contract_id: 792310555
+    exchange: DFM
+    currency: AED
+  ALPHADHABI:
+    ibkr_symbol: ALPHADHAB
+    contract_id: 790425756
+    exchange: ADX
+    currency: AED

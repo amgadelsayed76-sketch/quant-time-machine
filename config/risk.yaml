@@ -1,0 +1,30 @@
+risk:
+  per_trade_pct: 0.01             # 1% portfolio per trade (R)
+  max_single_position_pct: 0.10   # max 10% in one stock
+  max_sector_pct: 0.25            # max 25% in one sector
+  max_portfolio_drawdown_halt: 0.20     # halt new entries at 20% drawdown
+  max_portfolio_drawdown_half_size: 0.10  # reduce size 50% at 10% drawdown
+  min_reward_risk: 2.0
+  currency: USD
+  stop_required: true             # never enter without a defined stop
+
+monte_carlo:
+  default_paths: 10000
+  min_paths: 10000
+  percentiles: [5, 25, 50, 75, 95]
+  block_size: 20
+  method: bootstrap              # "bootstrap" | "parametric" | "regime"
+  transaction_cost_pct: 0.001
+  slippage_pct: 0.001
+
+walk_forward:
+  in_sample_pct: 0.70
+  out_of_sample_pct: 0.30
+  windows: 5
+  min_trades_per_window: 10
+
+backtesting:
+  initial_capital: 100000
+  commission_per_trade: 1.00    # USD per side
+  slippage_pct: 0.001
+  min_trades_for_significance: 30

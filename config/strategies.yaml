@@ -1,0 +1,35 @@
+strategies:
+
+  support_bounce:
+    description: "Buy at confirmed support with R:R >= 2"
+    timeframe: 1d
+    min_reward_risk: 2.0
+    max_loss_pct_of_position: 0.20
+    min_support_touches: 2
+    min_support_hold_rate: 0.55
+    rsi_max: 70
+    tv_rating_exclude: [sell, strong_sell]
+    min_score: 7
+
+  smart_money_ob:
+    description: "Enter at unmitigated bullish order block after BOS"
+    timeframes: [4h, 1d]
+    require_bos: true
+    require_unmitigated_ob: true
+    fvg_confirmation: true
+    min_reward_risk: 2.5
+    premium_discount: true    # only enter in discount zone (< 50% of range)
+
+  trend_pullback:
+    description: "Pullback to EMA 50 in an uptrend (EMA200 slope positive)"
+    timeframe: 1d
+    ema_fast: 50
+    ema_slow: 200
+    rsi_oversold: 40
+    min_reward_risk: 2.0
+
+defaults:
+  entry_parts: 3              # three-part entry rule
+  scale_in_drop_pct: 0.20    # each next part after ~20% drop
+  risk_per_trade_pct: 0.01   # 1% portfolio risk per trade
+  min_reward_risk: 2.0
