@@ -30,7 +30,7 @@ from quant.simulation import MonteCarloEngine
 from quant.smart_money.engine import SmartMoneyEngine
 from quant.viz import charts
 
-PAGES = ["Scanner", "Smart Money Map", "Simulation", "Strategy Lab", "Portfolio", "Weekly Review"]
+PAGES = ["Scanner", "Smart Money Map", "Simulation", "Strategy Lab", "Portfolio", "Weekly Review", "Monte Carlo Time-to-Target"]
 SOURCES = ["Demo (synthetic)", "Saved files (data/raw)", "CSV upload", "Live API"]
 PARAM_GRIDS = {
     "trend_pullback": {"rsi_max": [40, 50], "atr_mult": [1.5, 2.0, 3.0]},
@@ -496,6 +496,162 @@ def page_weekly_review() -> None:
     st.markdown(md.read_text(encoding="utf-8") if md.exists() else "_No markdown for this date._")
 
 
+# ── Page: Monte Carlo Time-to-Target (v1.1.0) ─────────────────────────────────
+
+def page_ttt(symbol: str, df: pd.DataFrame) -> None:  # noqa: C901
+    """Monte Carlo Time-to-Target probability matrix page."""
+    try:
+        from quant.models.time_to_target import TTTConfig
+        from quant.simulation.time_to_target import TimeToTargetEngine
+    except ImportError as exc:
+        st.error(f"Time-to-Target engine not available: {exc}")
+        return
+
+    st.header("Monte Carlo Time-to-Target")
+    st.caption(
+        "IS_PAPER=True | EXECUTION_BLOCKED=True | READ_ONLY=True — "
+        "Research only. No orders are placed by this page."
+    )
+
+    close = df["close"] if "close" in df.columns else df.iloc[:, 3]
+
+    # ── Inputs ─────────────────────────────────────────────────────────────────
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        entry = st.number_input("Entry Price ($)", min_value=0.01,
+                                value=float(round(close.iloc[-1], 2)), step=0.01)
+    with col2:
+        stop = st.number_input("Stop Level ($)", min_value=0.01,
+                               value=float(round(close.iloc[-1] * 0.92, 2)), step=0.01)
+    with col3:
+        n_paths = st.selectbox("Paths", [10_000, 50_000, 100_000], index=0)
+
+    col4, col5 = st.columns(2)
+    with col4:
+        model = st.selectbox("Model", ["bootstrap", "gbm", "regime"])
+    with col5:
+        uncertainty = st.checkbox("History uncertainty band (slower)", value=False)
+
+    tgt_pcts_raw = st.multiselect(
+        "Target % gains",
+        options=[0.10, 0.20, 0.30, 0.50],
+        default=[0.10, 0.20, 0.30, 0.50],
+        format_func=lambda x: f"+{x:.0%}",
+    )
+    if not tgt_pcts_raw:
+        st.warning("Select at least one target.")
+        return
+
+    if stop >= entry:
+        st.error("Stop must be below entry price.")
+        return
+
+    if st.button("Run Simulation", type="primary"):
+        try:
+            cfg = TTTConfig(
+                symbol=symbol,
+                entry_price=entry,
+                stop_price=stop,
+                target_pcts=sorted(tgt_pcts_raw),
+                horizons=[21, 63, 126, 189, 252],
+                n_paths=n_paths,
+                model=model,
+                seed=None,
+            )
+        except Exception as exc:
+            st.error(f"Config error: {exc}")
+            return
+
+        with st.spinner(f"Running {n_paths:,} paths ({model}) …"):
+            try:
+                engine = TimeToTargetEngine(log_dir=None)
+                result = engine.run_from_prices(close, cfg, uncertainty=uncertainty)
+            except Exception as exc:
+                st.error(f"Simulation error: {exc}")
+                return
+
+        st.success(
+            f"Done — {result.bars_used} bars used, seed {result.seed_used}, "
+            f"data as of {result.data_as_of}"
+        )
+
+        if result.drift_disclosure:
+            st.warning(result.drift_disclosure)
+
+        # ── Probability heatmap ──────────────────────────────────────────────
+        st.subheader("P(Target First) — probability matrix")
+        horizon_labels = [f"{h}d" for h in cfg.horizons]
+        tgt_labels = [f"+{p:.0%} (${cfg.entry_price * (1+p):.2f})" for p in cfg.target_pcts]
+
+        mat = pd.DataFrame(
+            result.prob_target,
+            index=tgt_labels,
+            columns=horizon_labels,
+        )
+        st.dataframe(mat.style.format("{:.1%}").background_gradient(
+            axis=None, cmap="RdYlGn", vmin=0, vmax=0.6
+        ))
+
+        # ── Full table (target / stop / neither) ─────────────────────────────
+        st.subheader("Full probability table")
+        rows = []
+        for ti, tpct in enumerate(cfg.target_pcts):
+            for hi, h in enumerate(cfg.horizons):
+                rows.append({
+                    "Target": f"+{tpct:.0%}",
+                    "Target $": f"${cfg.entry_price * (1+tpct):.2f}",
+                    "Horizon": f"{h}d",
+                    "P(target first)": f"{result.prob_target[ti][hi]:.1%}",
+                    "95% CI": f"[{result.prob_target_ci95[ti][hi][0]:.1%}, {result.prob_target_ci95[ti][hi][1]:.1%}]",
+                    "P(stop first)": f"{result.prob_stop[ti][hi]:.1%}",
+                    "P(neither)": f"{result.prob_neither[ti][hi]:.1%}",
+                })
+        st.dataframe(pd.DataFrame(rows), use_container_width=True)
+
+        # ── FPT statistics ───────────────────────────────────────────────────
+        st.subheader("First Passage Time statistics (unconditional on stop)")
+        fpt_rows = []
+        for fs in result.fpt_stats:
+            fpt_rows.append({
+                "Target": f"+{fs.target_pct:.0%}",
+                "Target $": f"${fs.target_price:.2f}",
+                "Hit rate (ever)": f"{fs.hit_rate_unconditional:.1%}",
+                "Median FPT": f"{fs.fpt_median:.0f}d" if fs.fpt_median else "—",
+                "P25": f"{fs.fpt_p25:.0f}d" if fs.fpt_p25 else "—",
+                "P75": f"{fs.fpt_p75:.0f}d" if fs.fpt_p75 else "—",
+                "P90": f"{fs.fpt_p90:.0f}d" if fs.fpt_p90 else "—",
+            })
+        st.dataframe(pd.DataFrame(fpt_rows), use_container_width=True)
+
+        # ── History uncertainty band ─────────────────────────────────────────
+        if result.history_uncertainty and uncertainty:
+            st.subheader("History uncertainty band (30 resamples)")
+            st.caption(result.history_uncertainty.get("note", ""))
+            band = result.history_uncertainty["prob_target"]
+            tgt_labels_short = [f"+{p:.0%}" for p in cfg.target_pcts]
+            band_df = pd.DataFrame({
+                "Target": tgt_labels_short * len(cfg.horizons),
+                "Horizon": [f"{h}d" for h in cfg.horizons for _ in cfg.target_pcts],
+                "p5": [band["p5"][ti][hi]
+                        for hi in range(len(cfg.horizons))
+                        for ti in range(len(cfg.target_pcts))],
+                "p50": [band["p50"][ti][hi]
+                         for hi in range(len(cfg.horizons))
+                         for ti in range(len(cfg.target_pcts))],
+                "p95": [band["p95"][ti][hi]
+                         for hi in range(len(cfg.horizons))
+                         for ti in range(len(cfg.target_pcts))],
+            })
+            st.dataframe(band_df.style.format({
+                "p5": "{:.1%}", "p50": "{:.1%}", "p95": "{:.1%}"
+            }), use_container_width=True)
+
+        st.caption(
+            f"Seed {result.seed_used} | {result.config.n_paths:,} paths | "
+            f"model={result.config.model} | computed {result.computed_at.strftime('%Y-%m-%d %H:%M UTC')}"
+        )
+
+
 # ── Router ────────────────────────────────────────────────────────────────────
 
 def main() -> None:
@@ -517,6 +673,8 @@ def main() -> None:
                 page_smart_money(symbol, df)
             elif page == "Simulation":
                 page_simulation(symbol, df)
+            elif page == "Monte Carlo Time-to-Target":
+                page_ttt(symbol, df)
             else:
                 page_strategy_lab(symbol, df)
 
