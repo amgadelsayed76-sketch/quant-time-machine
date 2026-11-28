@@ -1,0 +1,414 @@
+{
+  "timestamp": "2026-11-28T12:12:46.160129+00:00",
+  "counts": {
+    "PASS": 43,
+    "FAIL": 16,
+    "NOT_TESTED": 0,
+    "BLOCKED": 5,
+    "INFO": 3
+  },
+  "results": [
+    {
+      "test": "Python Version",
+      "status": "INFO",
+      "detail": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)] | 64-bit",
+      "data": null
+    },
+    {
+      "test": "Python Architecture",
+      "status": "PASS",
+      "detail": "64-bit \u2713",
+      "data": null
+    },
+    {
+      "test": "MT5 Package Import",
+      "status": "PASS",
+      "detail": "version=5.0.6231",
+      "data": null
+    },
+    {
+      "test": "MT5_ENABLED env var",
+      "status": "PASS",
+      "detail": "MT5_ENABLED=True",
+      "data": null
+    },
+    {
+      "test": "MT5_LOGIN env var",
+      "status": "PASS",
+      "detail": "login=<set>",
+      "data": null
+    },
+    {
+      "test": "MT5_SERVER env var",
+      "status": "PASS",
+      "detail": "server=MetaQuotes-Demo",
+      "data": null
+    },
+    {
+      "test": "mt5.initialize()",
+      "status": "PASS",
+      "detail": "Terminal connected",
+      "data": null
+    },
+    {
+      "test": "mt5.terminal_info()",
+      "status": "PASS",
+      "detail": "name=MetaTrader 5 | connected=True | trade_allowed=False",
+      "data": null
+    },
+    {
+      "test": "Broker Server Connected",
+      "status": "PASS",
+      "detail": "connected to broker server",
+      "data": null
+    },
+    {
+      "test": "mt5.account_info()",
+      "status": "PASS",
+      "detail": "login=5059540592 | server=MetaQuotes-Demo | balance=100000.0 | currency=USD",
+      "data": null
+    },
+    {
+      "test": "mt5.version()",
+      "status": "PASS",
+      "detail": "build=500 date=6333 time=26 Nov 2026",
+      "data": null
+    },
+    {
+      "test": "mt5.symbols_total()",
+      "status": "PASS",
+      "detail": "13207 symbols available",
+      "data": null
+    },
+    {
+      "test": "Symbol: EURUSD",
+      "status": "PASS",
+      "detail": "matched as 'EURUSD'",
+      "data": null
+    },
+    {
+      "test": "Symbol: GBPUSD",
+      "status": "PASS",
+      "detail": "matched as 'GBPUSD'",
+      "data": null
+    },
+    {
+      "test": "Symbol: USDJPY",
+      "status": "PASS",
+      "detail": "matched as 'USDJPY'",
+      "data": null
+    },
+    {
+      "test": "Symbol: USDCHF",
+      "status": "PASS",
+      "detail": "matched as 'USDCHF'",
+      "data": null
+    },
+    {
+      "test": "Symbol: USDCAD",
+      "status": "PASS",
+      "detail": "matched as 'USDCAD'",
+      "data": null
+    },
+    {
+      "test": "Symbol: AUDUSD",
+      "status": "PASS",
+      "detail": "matched as 'AUDUSD'",
+      "data": null
+    },
+    {
+      "test": "Symbol: NZDUSD",
+      "status": "PASS",
+      "detail": "matched as 'NZDUSD'",
+      "data": null
+    },
+    {
+      "test": "Symbol: XAUUSD",
+      "status": "PASS",
+      "detail": "matched as 'XAUUSD'",
+      "data": null
+    },
+    {
+      "test": "Symbol: US30",
+      "status": "PASS",
+      "detail": "matched as 'US30'",
+      "data": null
+    },
+    {
+      "test": "Symbol: NAS100",
+      "status": "FAIL",
+      "detail": "not found",
+      "data": null
+    },
+    {
+      "test": "Symbol: SPX500",
+      "status": "PASS",
+      "detail": "matched as 'US500'",
+      "data": null
+    },
+    {
+      "test": "Symbol: DXY",
+      "status": "PASS",
+      "detail": "matched as 'USDX'",
+      "data": null
+    },
+    {
+      "test": "Symbol: EMPOWER",
+      "status": "FAIL",
+      "detail": "not found",
+      "data": null
+    },
+    {
+      "test": "Symbol: FERTIGLB",
+      "status": "FAIL",
+      "detail": "not found",
+      "data": null
+    },
+    {
+      "test": "Symbol: ALPHADHABI",
+      "status": "FAIL",
+      "detail": "not found",
+      "data": null
+    },
+    {
+      "test": "Available Symbols (sample)",
+      "status": "INFO",
+      "detail": "13207 total; first 30: ['AUDCAD', 'AUDCHF', 'AUDDKK', 'AUDHKD', 'AUDHUF', 'AUDJPY', 'AUDNOK', 'AUDNZD', 'AUDPLN', 'AUDSEK', 'AUDSGD', 'AUDTHB', 'AUDUSD', 'AUDZAR', 'CADCHF', 'CADDKK', 'CADJPY', 'CADMXN', 'CADNOK', 'CADPLN', 'CADSEK', 'CADSGD', 'CHFDKK', 'CHFHUF', 'CHFJPY', 'CHFMXN', 'CHFNOK', 'CHFPLN', 'CHFSEK', 'CHFSGD']",
+      "data": null
+    },
+    {
+      "test": "Tick: EURUSD",
+      "status": "FAIL",
+      "detail": "bid=1.0935 ask=1.0935 spread=3e-05 age=12.2h \u2014 STALE",
+      "data": null
+    },
+    {
+      "test": "Tick: GBPUSD",
+      "status": "FAIL",
+      "detail": "bid=1.3097 ask=1.3097 spread=2e-05 age=12.2h \u2014 STALE",
+      "data": null
+    },
+    {
+      "test": "Tick: USDJPY",
+      "status": "FAIL",
+      "detail": "bid=159.55 ask=159.55 spread=0.006 age=12.2h \u2014 STALE",
+      "data": null
+    },
+    {
+      "test": "Tick: USDCHF",
+      "status": "FAIL",
+      "detail": "bid=0.83623 ask=0.83625 spread=2e-05 age=12.2h \u2014 STALE",
+      "data": null
+    },
+    {
+      "test": "Tick: USDCAD",
+      "status": "FAIL",
+      "detail": "bid=1.4248 ask=1.4248 spread=2e-05 age=12.2h \u2014 STALE",
+      "data": null
+    },
+    {
+      "test": "Tick: AUDUSD",
+      "status": "FAIL",
+      "detail": "bid=0.66482 ask=0.66485 spread=3e-05 age=12.2h \u2014 STALE",
+      "data": null
+    },
+    {
+      "test": "Tick: NZDUSD",
+      "status": "FAIL",
+      "detail": "bid=0.5467 ask=0.54672 spread=2e-05 age=12.2h \u2014 STALE",
+      "data": null
+    },
+    {
+      "test": "Tick: XAUUSD",
+      "status": "FAIL",
+      "detail": "symbol_info_tick returned None",
+      "data": null
+    },
+    {
+      "test": "Tick: US30",
+      "status": "FAIL",
+      "detail": "symbol_info_tick returned None",
+      "data": null
+    },
+    {
+      "test": "Tick: NAS100",
+      "status": "BLOCKED",
+      "detail": "symbol not resolved",
+      "data": null
+    },
+    {
+      "test": "Tick: SPX500",
+      "status": "FAIL",
+      "detail": "symbol_info_tick returned None",
+      "data": null
+    },
+    {
+      "test": "Tick: DXY",
+      "status": "FAIL",
+      "detail": "symbol_info_tick returned None",
+      "data": null
+    },
+    {
+      "test": "Tick: EMPOWER",
+      "status": "BLOCKED",
+      "detail": "symbol not resolved",
+      "data": null
+    },
+    {
+      "test": "Tick: FERTIGLB",
+      "status": "BLOCKED",
+      "detail": "symbol not resolved",
+      "data": null
+    },
+    {
+      "test": "Tick: ALPHADHABI",
+      "status": "BLOCKED",
+      "detail": "symbol not resolved",
+      "data": null
+    },
+    {
+      "test": "OHLCV: EURUSD M5",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 23:55Z age=12.3h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: EURUSD M15",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 23:45Z age=12.5h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: EURUSD H1",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 23:00Z age=13.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: EURUSD H4",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 20:00Z age=16.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: EURUSD D1",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 00:00Z age=36.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: USDJPY M5",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 23:55Z age=12.3h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: USDJPY M15",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 23:45Z age=12.5h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: USDJPY H1",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 23:00Z age=13.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: USDJPY H4",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 20:00Z age=16.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: USDJPY D1",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 00:00Z age=36.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: XAUUSD M5",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 21:40Z age=14.5h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: XAUUSD M15",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 21:30Z age=14.7h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: XAUUSD H1",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 21:00Z age=15.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: XAUUSD H4",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 20:00Z age=16.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: XAUUSD D1",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 00:00Z age=36.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: NAS100",
+      "status": "BLOCKED",
+      "detail": "symbol not resolved",
+      "data": null
+    },
+    {
+      "test": "OHLCV: SPX500 M5",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 20:10Z age=16.0h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: SPX500 M15",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 20:00Z age=16.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: SPX500 H1",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 20:00Z age=16.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: SPX500 H4",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 20:00Z age=16.2h",
+      "data": null
+    },
+    {
+      "test": "OHLCV: SPX500 D1",
+      "status": "PASS",
+      "detail": "100 bars | last=2026-11-27 00:00Z age=36.2h",
+      "data": null
+    },
+    {
+      "test": "DXY on MT5",
+      "status": "PASS",
+      "detail": "symbol=USDX",
+      "data": null
+    },
+    {
+      "test": "DXY Historical Data",
+      "status": "FAIL",
+      "detail": "The truth value of an array with more than one element is ambiguous. Use a.any() or a.all()",
+      "data": null
+    },
+    {
+      "test": "mt5.shutdown()",
+      "status": "INFO",
+      "detail": "Terminal connection closed cleanly",
+      "data": null
+    }
+  ]
+}

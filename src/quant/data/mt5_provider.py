@@ -40,6 +40,14 @@ _UAE_SYMBOLS = {
     "ALPHADHABI": ["ALPHADHABI", "ALPHADHABI.AE", "ADX:ALPHADHABI"],
 }
 
+# Index symbol aliases confirmed by audit 2026-11-28 (MetaQuotes-Demo)
+_INDEX_ALIASES: dict[str, list[str]] = {
+    "NAS100":  ["USTEC", "USTECH100M", "NAS100", "NASDAQ100", "NDX", "US100"],
+    "SPX500":  ["US500", "SPX500", "SP500", "#SP500", "US500Cash"],
+    "US30":    ["US30", "DJ30", "DJIA", "#DJ30"],
+    "DXY":     ["USDX", "DXY", "USDX.f", "DOLLARINDEX"],
+}
+
 
 def _get_mt5():
     """Import MetaTrader5 lazily — not installed in every environment."""
