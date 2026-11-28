@@ -254,7 +254,7 @@ class TestCharts:
         assert len(fig.layout.shapes) == 5
 
     def test_exposure_chart_includes_cash(self):
-        from tests.test_portfolio import SECTORS, _tracker
+        from test_portfolio import SECTORS, _tracker
         tracker = _tracker()
         fig = charts.exposure_chart(group_exposure(tracker, "sector", SECTORS),
                                     tracker.cash, "x")
