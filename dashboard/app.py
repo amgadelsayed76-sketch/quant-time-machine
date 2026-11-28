@@ -30,7 +30,7 @@ from quant.simulation import MonteCarloEngine
 from quant.smart_money.engine import SmartMoneyEngine
 from quant.viz import charts
 
-PAGES = ["Scanner", "Smart Money Map", "Simulation", "Strategy Lab", "Portfolio", "Weekly Review", "Monte Carlo Time-to-Target", "USD & FX Intelligence"]
+PAGES = ["Scanner", "Smart Money Map", "Simulation", "Strategy Lab", "Portfolio", "Weekly Review", "Monte Carlo Time-to-Target", "USD & FX Intelligence", "Macroeconomic Intelligence"]
 SOURCES = ["Demo (synthetic)", "Saved files (data/raw)", "CSV upload", "Live API"]
 PARAM_GRIDS = {
     "trend_pullback": {"rsi_max": [40, 50], "atr_mult": [1.5, 2.0, 3.0]},
@@ -684,6 +684,507 @@ def _fx_impact(tickers_key: str) -> dict:
         return {"error": str(exc)}
 
 
+# ── Macroeconomic Intelligence page ───────────────────────────────────────────
+
+def _tone_color(tone: str) -> str:
+    """Return CSS color for a Fed tone string."""
+    mapping = {
+        "HAWKISH": "🔴", "MODERATELY_HAWKISH": "🟠",
+        "NEUTRAL": "🟡", "MODERATELY_DOVISH": "🟢", "DOVISH": "🟢",
+    }
+    return mapping.get(tone.upper(), "⚪")
+
+
+def _regime_badge(regime: str) -> str:
+    badges = {
+        "GOLDILOCKS": "🟢 GOLDILOCKS", "REFLATION": "🟡 REFLATION",
+        "STAGFLATION": "🔴 STAGFLATION", "OVERHEATING": "🟠 OVERHEATING",
+        "RECOVERY": "🟢 RECOVERY", "TIGHTENING": "🔴 TIGHTENING",
+        "RECESSION": "🔴 RECESSION", "NEUTRAL_TRANSITION": "⚪ NEUTRAL",
+    }
+    return badges.get(regime.upper(), regime)
+
+
+def _surprise_badge(cls: str) -> str:
+    badges = {
+        "LARGE_BEAT": "🟢🟢 LARGE BEAT", "BEAT": "🟢 BEAT",
+        "IN_LINE": "⚪ IN LINE",
+        "MISS": "🔴 MISS", "LARGE_MISS": "🔴🔴 LARGE MISS",
+    }
+    return badges.get(cls.upper(), cls)
+
+
+def _regime_signal(cls: str) -> str:
+    badges = {
+        "STEEP": "🟢 STEEP", "NORMAL": "⚪ NORMAL",
+        "FLAT": "🟡 FLAT", "INVERTED": "🔴 INVERTED",
+    }
+    return badges.get(cls.upper(), cls)
+
+
+def page_macro_intelligence() -> None:
+    """MACROECONOMIC INTELLIGENCE dashboard page — QTM v1.3.0.
+
+    IS_PAPER=True | EXECUTION_BLOCKED=True | READ_ONLY=True
+    """
+    st.title("🌐 Macroeconomic Intelligence")
+    st.caption(
+        "IS_PAPER=True | EXECUTION_BLOCKED=True | READ_ONLY=True — "
+        "research and monitoring only; no order generation."
+    )
+
+    # ── API key configuration ─────────────────────────────────────────────────
+    with st.expander("⚙️ API Keys (optional — required for live data)", expanded=False):
+        fred_key = st.text_input("FRED API key", type="password",
+                                  help="Free key at fred.stlouisfed.org")
+        bls_key  = st.text_input("BLS API key", type="password",
+                                  help="Free key at bls.gov/developers")
+        bea_key  = st.text_input("BEA API key", type="password",
+                                  help="Free key at apps.bea.gov/API/signup/")
+        st.caption("Keys are stored only in this session. Leave blank to see placeholder UI.")
+
+    st.divider()
+
+    # ── Tabs ──────────────────────────────────────────────────────────────────
+    tabs = st.tabs([
+        "📊 Fed Policy", "💹 Inflation Surprise", "📈 Treasury Yields",
+        "🌡️ Macro Regime", "🛢️ Oil & Gas", "🔮 Scenario Simulator",
+    ])
+
+    # ── Tab 1: Fed Policy Engine ──────────────────────────────────────────────
+    with tabs[0]:
+        st.subheader("Fed Policy Intelligence Engine")
+        st.caption("Tone classification: HAWKISH → MODERATELY_HAWKISH → NEUTRAL → MODERATELY_DOVISH → DOVISH")
+
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            cpi_yoy = st.number_input("CPI YoY (%)", value=3.2, step=0.1,
+                                       help="Current headline CPI year-over-year")
+        with col2:
+            ffr = st.number_input("Fed Funds Rate (%)", value=5.25, step=0.25,
+                                   help="Current FOMC target rate")
+        with col3:
+            balance_sheet = st.number_input("Balance Sheet ($T)", value=7.1, step=0.1,
+                                             help="Fed balance sheet in trillions")
+
+        if st.button("Classify Fed Tone", type="primary", key="fed_btn"):
+            try:
+                from quant.macro.fed_policy import FedPolicyEngine, _inflation_signal, _rate_level_signal
+                engine = FedPolicyEngine()
+                result = engine.classify(
+                    cpi_yoy=cpi_yoy,
+                    ffr=ffr,
+                    balance_sheet_trillions=balance_sheet,
+                )
+                tone = result.tone
+                score = result.score
+                col_a, col_b, col_c = st.columns(3)
+                col_a.metric("Fed Tone", f"{_tone_color(tone)} {tone}")
+                col_b.metric("Policy Score", f"{score:+.2f}", help="-5=max dovish, +5=max hawkish")
+                col_c.metric("Inflation Signal", f"{_inflation_signal(cpi_yoy):+.2f}")
+
+                st.write("**Rate Level Signal:**", f"{_rate_level_signal(ffr):+.2f}")
+                st.write("**Analysis:**", result.rationale if hasattr(result, "rationale") else "—")
+
+                st.info(
+                    f"📌 Neutral rate = 2.5% | Inflation target = 2.0% | "
+                    f"CPI gap = {cpi_yoy - 2.0:+.2f}pp | "
+                    f"Rate gap = {ffr - 2.5:+.2f}pp"
+                )
+            except Exception as exc:
+                st.error(f"Fed policy engine error: {exc}")
+
+        with st.expander("📅 FOMC Calendar 2026", expanded=False):
+            try:
+                from quant.macro.fomc_calendar import FOMCCalendar
+                cal = FOMCCalendar()
+                snap = cal.snapshot()
+                st.metric("Days to Next FOMC", snap.days_to_next)
+                st.metric("Next Meeting", snap.next_date)
+                meetings = cal.get_2026_schedule()
+                if meetings:
+                    df_fomc = pd.DataFrame(meetings, columns=["Date", "Type"])
+                    st.dataframe(df_fomc, hide_index=True, use_container_width=True)
+            except Exception as exc:
+                st.warning(f"FOMC calendar: {exc}")
+
+    # ── Tab 2: Inflation Surprise Engine ─────────────────────────────────────
+    with tabs[1]:
+        st.subheader("Inflation Surprise Engine")
+        st.caption("Surprise = Actual − Consensus (strict rule; never Actual − Previous)")
+
+        col1, col2, col3, col4 = st.columns(4)
+        with col1:
+            ind = st.selectbox("Indicator", ["CPI_MOM", "CPI_YOY", "PPI_MOM", "PCE_MOM", "NFP"],
+                                help="Select macro indicator")
+        with col2:
+            actual_v = st.number_input("Actual", value=0.3, step=0.01, format="%.3f")
+        with col3:
+            consensus_v = st.number_input("Consensus", value=0.2, step=0.01, format="%.3f")
+        with col4:
+            previous_v = st.number_input("Previous", value=0.4, step=0.01, format="%.3f")
+
+        ref_date = st.date_input("Release Date", value=date.today())
+        ref_period = st.text_input("Reference Period", value="Oct 2026")
+
+        if st.button("Calculate Surprise", type="primary", key="infl_btn"):
+            try:
+                from quant.macro.inflation_engine import MacroRelease
+                r = MacroRelease(
+                    indicator=ind,
+                    release_date=ref_date,
+                    reference_period=ref_period,
+                    actual=actual_v,
+                    consensus=consensus_v,
+                    previous=previous_v,
+                )
+                col_a, col_b, col_c = st.columns(3)
+                col_a.metric("Surprise (A−C)", f"{r.surprise:+.4f}",
+                              help="Actual minus Consensus only")
+                col_b.metric("Sigma Ratio", f"{r.sigma_ratio:+.2f}σ" if hasattr(r, "sigma_ratio") else "—")
+                col_c.metric("Classification", _surprise_badge(r.classification))
+
+                st.info(
+                    f"⚠️ Previous baseline ({previous_v:.3f}) is **not** used in the surprise calculation. "
+                    f"Surprise = {actual_v:.3f} − {consensus_v:.3f} = {r.surprise:+.4f}"
+                )
+            except Exception as exc:
+                st.error(f"Inflation engine error: {exc}")
+
+        st.divider()
+        st.subheader("Historical Surprises")
+        st.caption("Add multiple releases to build a surprise history.")
+
+        if "macro_history" not in st.session_state:
+            st.session_state["macro_history"] = []
+
+        col1, col2, col3, col4, col5 = st.columns(5)
+        with col1:
+            h_ind = st.selectbox("Indicator##h", ["CPI_MOM", "CPI_YOY", "PPI_MOM", "PCE_MOM", "NFP"])
+        with col2:
+            h_date = st.date_input("Date##h", value=date.today())
+        with col3:
+            h_actual = st.number_input("Actual##h", value=0.3, step=0.01, format="%.3f")
+        with col4:
+            h_cons = st.number_input("Consensus##h", value=0.2, step=0.01, format="%.3f")
+        with col5:
+            h_prev = st.number_input("Previous##h", value=0.4, step=0.01, format="%.3f")
+
+        if st.button("Add Release", key="add_release"):
+            st.session_state["macro_history"].append({
+                "indicator": h_ind, "date": str(h_date),
+                "actual": h_actual, "consensus": h_cons, "previous": h_prev,
+                "surprise": round(h_actual - h_cons, 4),
+            })
+            st.success("Release added.")
+
+        if st.session_state["macro_history"]:
+            hist_df = pd.DataFrame(st.session_state["macro_history"])
+            st.dataframe(hist_df, hide_index=True, use_container_width=True)
+            if st.button("Clear History", key="clear_hist"):
+                st.session_state["macro_history"] = []
+                st.rerun()
+
+    # ── Tab 3: Treasury Yield Snapshot ───────────────────────────────────────
+    with tabs[2]:
+        st.subheader("US Treasury Yield Curve")
+        st.caption("Yield curve regime: INVERTED → FLAT → NORMAL → STEEP")
+
+        col1, col2, col3, col4, col5, col6 = st.columns(6)
+        yields = {}
+        for col, label, default in [
+            (col1, "2Y (%)", 4.60), (col2, "5Y (%)", 4.40),
+            (col3, "10Y (%)", 4.30), (col4, "30Y (%)", 4.50),
+            (col5, "Real 10Y (%)", 1.90), (col6, "Breakeven (%)", 2.40),
+        ]:
+            yields[label] = col.number_input(label, value=default, step=0.05)
+
+        if st.button("Analyse Yield Curve", type="primary", key="yield_btn"):
+            try:
+                from quant.macro.treasury_client import YieldSnapshot
+                snap = YieldSnapshot(
+                    as_of=date.today().isoformat(),
+                    y2=yields["2Y (%)"], y5=yields["5Y (%)"],
+                    y10=yields["10Y (%)"], y30=yields["30Y (%)"],
+                    real_10y=yields["Real 10Y (%)"],
+                    breakeven=yields["Breakeven (%)"],
+                    spread_10y2y=yields["10Y (%)"] - yields["2Y (%)"],
+                )
+                col_a, col_b, col_c, col_d = st.columns(4)
+                col_a.metric("10Y-2Y Spread", f"{snap.spread_10y2y:+.2f}pp")
+                col_b.metric("Curve Regime", _regime_signal(snap.regime_signal()))
+                col_c.metric("Inverted?", "⚠️ YES" if snap.is_inverted else "✅ NO")
+                col_d.metric("Breakeven (Inflation Exp.)", f"{snap.breakeven:.2f}%")
+
+                # Yield curve chart
+                curve_data = pd.DataFrame({
+                    "Maturity": ["2Y", "5Y", "10Y", "30Y"],
+                    "Yield (%)": [snap.y2, snap.y5, snap.y10, snap.y30],
+                })
+                st.line_chart(curve_data.set_index("Maturity"))
+            except Exception as exc:
+                st.error(f"Yield snapshot error: {exc}")
+
+        with st.expander("🔗 Live Data via FRED", expanded=False):
+            if fred_key:
+                if st.button("Fetch Live Yields from FRED", key="fred_yields_btn"):
+                    try:
+                        from quant.macro.fred_client import FREDClient
+                        from quant.macro.treasury_client import TreasuryClient
+                        tc = TreasuryClient(FREDClient(api_key=fred_key))
+                        snap = tc.get_snapshot()
+                        if snap:
+                            st.success(f"Fetched yields as of {snap.as_of}")
+                            st.json({
+                                "2Y": snap.y2, "5Y": snap.y5,
+                                "10Y": snap.y10, "30Y": snap.y30,
+                                "Real 10Y": snap.real_10y,
+                                "Breakeven": snap.breakeven,
+                                "10Y-2Y": snap.spread_10y2y,
+                                "Regime": snap.regime_signal(),
+                            })
+                        else:
+                            st.warning("No yield data returned.")
+                    except Exception as exc:
+                        st.error(f"FRED fetch error: {exc}")
+            else:
+                st.info("Enter your FRED API key above to fetch live yield data.")
+
+    # ── Tab 4: Macro Regime Detector ─────────────────────────────────────────
+    with tabs[3]:
+        st.subheader("Macro Regime Detector")
+        st.caption("8 regimes: GOLDILOCKS · REFLATION · STAGFLATION · OVERHEATING · "
+                   "RECOVERY · TIGHTENING · RECESSION · NEUTRAL_TRANSITION")
+
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            r_cpi = st.number_input("CPI YoY (%)", value=3.2, step=0.1, key="r_cpi")
+            r_gdp = st.number_input("GDP Growth (%)", value=2.1, step=0.1, key="r_gdp")
+        with col2:
+            r_ffr = st.number_input("Fed Funds Rate (%)", value=5.25, step=0.25, key="r_ffr")
+            r_unrate = st.number_input("Unemployment (%)", value=4.1, step=0.1, key="r_unrate")
+        with col3:
+            r_spread = st.number_input("10Y-2Y Spread (pp)", value=-0.3, step=0.1, key="r_spread")
+            r_lead = st.selectbox("Leading Indicator Trend",
+                                   ["RISING", "FALLING", "STABLE"], key="r_lead")
+
+        if st.button("Detect Regime", type="primary", key="regime_btn"):
+            try:
+                from quant.macro.macro_regime import MacroRegimeDetector
+                detector = MacroRegimeDetector()
+                regime = detector.classify(
+                    cpi_yoy=r_cpi, gdp_growth=r_gdp,
+                    ffr=r_ffr, unemployment=r_unrate,
+                    spread_10y2y=r_spread, leading_trend=r_lead,
+                )
+                st.metric("Current Macro Regime", _regime_badge(regime.regime))
+                st.write("**Description:**", regime.description)
+                st.write("**Equity Impact:**", regime.equity_impact)
+                st.write("**Recommended Sectors:**", ", ".join(regime.favoured_sectors or []))
+                st.write("**Avoid:**", ", ".join(regime.avoid_sectors or []))
+            except Exception as exc:
+                st.error(f"Regime detection error: {exc}")
+
+        st.divider()
+        st.subheader("Regime Reference Table")
+        try:
+            from quant.macro.macro_regime import REGIME_DESCRIPTIONS
+            reg_df = pd.DataFrame([
+                {"Regime": k, "Description": v.get("description", ""),
+                 "Equity Impact": v.get("equity_impact", ""),
+                 "Favoured Sectors": ", ".join(v.get("favoured_sectors", []))}
+                for k, v in REGIME_DESCRIPTIONS.items()
+            ])
+            st.dataframe(reg_df, hide_index=True, use_container_width=True)
+        except Exception as exc:
+            st.warning(f"Cannot load regime table: {exc}")
+
+    # ── Tab 5: Oil & Gas ─────────────────────────────────────────────────────
+    with tabs[4]:
+        st.subheader("Oil & Gas Price Intelligence")
+        st.caption("WTI · Brent · Natural Gas · Oil-Gas Spread · Regime Classification")
+
+        col1, col2 = st.columns(2)
+        with col1:
+            if st.button("Fetch Live Prices (yfinance)", type="primary", key="oil_btn"):
+                try:
+                    from quant.macro.oil_provider import OilProvider
+                    provider = OilProvider()
+                    snap = provider.get_snapshot()
+                    if snap:
+                        col_a, col_b, col_c, col_d = st.columns(4)
+                        col_a.metric("WTI Crude", f"${snap.wti:.2f}",
+                                      delta=f"{snap.wti_1d_pct:+.1f}%" if snap.wti_1d_pct else None)
+                        col_b.metric("Brent Crude", f"${snap.brent:.2f}",
+                                      delta=f"{snap.brent_1d_pct:+.1f}%" if snap.brent_1d_pct else None)
+                        col_c.metric("Natural Gas", f"${snap.natgas:.3f}" if snap.natgas else "N/A")
+                        col_d.metric("WTI-Brent Spread", f"{snap.wti_brent_spread:+.2f}")
+                        st.metric("Oil Regime", snap.regime_label())
+                        st.metric("Market Signal", snap.market_signal())
+                    else:
+                        st.warning("Could not fetch oil prices.")
+                except Exception as exc:
+                    st.error(f"Oil provider error: {exc}")
+
+        with col2:
+            st.subheader("Oil Regime Guide")
+            st.markdown("""
+| Regime | WTI Range | Signal |
+|--------|-----------|--------|
+| ULTRA_HIGH | > $120 | 🔴 Stagflation risk |
+| HIGH | $90–$120 | 🟠 Inflationary |
+| ELEVATED | $70–$90 | 🟡 Watch |
+| NORMAL | $50–$70 | 🟢 Balanced |
+| LOW | $30–$50 | 🟢 Disinflationary |
+| CRISIS | < $30 | 🔴 Demand collapse |
+""")
+
+        st.divider()
+        st.subheader("Oil & Portfolio Correlation")
+        st.caption("Impact of oil price moves on selected portfolio tickers")
+
+        oil_tickers = st.multiselect(
+            "Portfolio tickers to correlate with WTI",
+            ["NVDA", "AMD", "MU", "AAPL", "MSFT", "AMZN", "GOOGL", "META",
+             "SPCX", "CBRS", "SMCI", "USAR", "INTC", "MRVL"],
+            default=["NVDA", "AAPL"],
+        )
+        if oil_tickers and st.button("Run Oil Correlation", key="oil_corr_btn"):
+            try:
+                from quant.macro.stock_impact import StockImpactEngine
+                engine = StockImpactEngine()
+                engine.load_prices_from_yfinance(tickers=oil_tickers)
+                engine.load_macro_from_yfinance()
+                rows = []
+                for t in oil_tickers:
+                    corr = engine.compute_correlations(t, "WTI")
+                    rows.append({
+                        "Ticker": t,
+                        "60d Corr": corr.corr_60d,
+                        "120d Corr": corr.corr_120d,
+                        "252d Corr": corr.corr_252d,
+                        "Best Window": corr.strongest_window(),
+                    })
+                corr_df = pd.DataFrame(rows)
+                st.dataframe(corr_df, hide_index=True, use_container_width=True)
+            except Exception as exc:
+                st.error(f"Correlation error: {exc}")
+
+        with st.expander("🔗 EIA Oil Inventory (via FRED)", expanded=False):
+            if fred_key:
+                if st.button("Fetch EIA Inventory", key="eia_btn"):
+                    try:
+                        from quant.macro.fred_client import FREDClient
+                        client = FREDClient(api_key=fred_key)
+                        inv = client.get_series("WCESTUS1", "2024-01-01")
+                        if not inv.empty:
+                            st.line_chart(inv.tail(52), use_container_width=True)
+                            st.caption("US Commercial Crude Oil Inventories (thousands barrels)")
+                        else:
+                            st.warning("No inventory data returned.")
+                    except Exception as exc:
+                        st.error(f"EIA fetch error: {exc}")
+            else:
+                st.info("Enter your FRED API key above to fetch EIA inventory data.")
+
+    # ── Tab 6: Scenario Simulator ─────────────────────────────────────────────
+    with tabs[5]:
+        st.subheader("Macro Scenario Simulator")
+        st.caption("IS_PAPER=True — Hypothetical scenarios only. No order generation.")
+
+        col1, col2 = st.columns([1, 2])
+        with col1:
+            try:
+                from quant.macro.scenario_sim import PREDEFINED_SCENARIOS, ScenarioSimulator
+                scenario_names = list(PREDEFINED_SCENARIOS.keys()) + ["CUSTOM"]
+                selected = st.selectbox("Scenario", scenario_names)
+            except Exception as exc:
+                st.error(f"Scenario sim error: {exc}")
+                selected = "CUSTOM"
+
+            if selected != "CUSTOM":
+                try:
+                    spec = PREDEFINED_SCENARIOS[selected]
+                    st.write("**Description:**", spec["description"])
+                    st.write("**Expected Regime:**", _regime_badge(spec["expected_regime"]))
+                    factors_display = pd.DataFrame([
+                        {"Factor": k, "Move": f"{v:+.2f}"}
+                        for k, v in spec["factors"].items()
+                    ])
+                    st.dataframe(factors_display, hide_index=True)
+                except Exception:
+                    pass
+            else:
+                st.write("Define custom factor moves:")
+                custom_yield = st.number_input("YIELD_10Y move (pp)", value=0.0, step=0.1, format="%.2f")
+                custom_dxy = st.number_input("DXY move", value=0.0, step=0.5, format="%.2f")
+                custom_vix = st.number_input("VIX move", value=0.0, step=1.0, format="%.1f")
+
+        with col2:
+            tickers_for_sim = st.multiselect(
+                "Tickers to simulate impact on",
+                ["NVDA", "AMD", "MU", "AAPL", "MSFT", "AMZN", "GOOGL", "META",
+                 "SPCX", "CBRS", "SMCI", "USAR", "INTC", "MRVL"],
+                default=["NVDA", "AAPL", "MSFT"],
+            )
+
+            if st.button("Run Scenario Simulation", type="primary", key="scenario_btn"):
+                with st.spinner("Loading price history and running simulation…"):
+                    try:
+                        from quant.macro.stock_impact import StockImpactEngine
+                        from quant.macro.scenario_sim import ScenarioSimulator
+                        impact_eng = StockImpactEngine()
+                        if tickers_for_sim:
+                            impact_eng.load_prices_from_yfinance(tickers=tickers_for_sim)
+                            impact_eng.load_macro_from_yfinance()
+                        sim = ScenarioSimulator(impact_engine=impact_eng)
+
+                        if selected == "CUSTOM":
+                            result = sim.run_custom(
+                                name="USER_CUSTOM",
+                                factors={
+                                    "YIELD_10Y": custom_yield,
+                                    "DXY": custom_dxy,
+                                    "VIX": custom_vix,
+                                },
+                                tickers=tickers_for_sim or None,
+                            )
+                        else:
+                            result = sim.run(selected, tickers=tickers_for_sim or None)
+
+                        st.metric("Expected Regime", _regime_badge(result.expected_regime))
+                        st.metric("Probability Label", result.probability_label)
+
+                        tbl = result.summary_table()
+                        if not tbl.empty:
+                            tbl_styled = tbl.style.background_gradient(
+                                subset=["est_return_pct"], cmap="RdYlGn", vmin=-5, vmax=5
+                            )
+                            st.dataframe(tbl_styled, hide_index=True, use_container_width=True)
+                        else:
+                            st.info("No impact estimates available — price history needed.")
+
+                        if result.high_impact_tickers:
+                            st.warning(f"⚡ High-impact tickers (|return| > 2%): "
+                                        f"{', '.join(result.high_impact_tickers)}")
+                        if result.warnings:
+                            for w in result.warnings:
+                                st.caption(f"⚠️ {w}")
+
+                    except Exception as exc:
+                        st.error(f"Scenario simulation failed: {exc}")
+
+        st.divider()
+        st.subheader("All Predefined Scenarios")
+        try:
+            from quant.macro.scenario_sim import ScenarioSimulator
+            scenario_list = ScenarioSimulator.list_scenarios()
+            sc_df = pd.DataFrame(scenario_list)
+            st.dataframe(sc_df, hide_index=True, use_container_width=True)
+        except Exception as exc:
+            st.warning(f"Cannot load scenario list: {exc}")
+
+
 def page_fx_intelligence() -> None:
     st.title("USD & FX Intelligence")
     st.caption(
@@ -872,6 +1373,9 @@ def main() -> None:
     page = st.sidebar.radio("Page", PAGES)
     st.sidebar.divider()
 
+    if page == "Macroeconomic Intelligence":
+        page_macro_intelligence()
+        return
     if page == "USD & FX Intelligence":
         page_fx_intelligence()
         return
