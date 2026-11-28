@@ -30,7 +30,7 @@ from quant.simulation import MonteCarloEngine
 from quant.smart_money.engine import SmartMoneyEngine
 from quant.viz import charts
 
-PAGES = ["Scanner", "Smart Money Map", "Simulation", "Strategy Lab", "Portfolio", "Weekly Review", "Monte Carlo Time-to-Target"]
+PAGES = ["Scanner", "Smart Money Map", "Simulation", "Strategy Lab", "Portfolio", "Weekly Review", "Monte Carlo Time-to-Target", "USD & FX Intelligence"]
 SOURCES = ["Demo (synthetic)", "Saved files (data/raw)", "CSV upload", "Live API"]
 PARAM_GRIDS = {
     "trend_pullback": {"rsi_max": [40, 50], "atr_mult": [1.5, 2.0, 3.0]},
@@ -652,6 +652,219 @@ def page_ttt(symbol: str, df: pd.DataFrame) -> None:  # noqa: C901
         )
 
 
+# ── USD & FX Intelligence page ───────────────────────────────────────────────
+
+@st.cache_data(show_spinner="Loading FX Intelligence…", ttl=3600)
+def _fx_snapshot() -> dict:
+    """Fetch and cache the FX Intelligence snapshot for one hour."""
+    try:
+        from quant.fx.integration import fx_intelligence_snapshot
+        snap = fx_intelligence_snapshot()
+        return snap.to_dict()
+    except Exception as exc:
+        return {"error": str(exc), "usd_regime": "NEUTRAL", "usd_score": 0.0,
+                "usd_emoji": "🟡", "dxy_price": None, "dxy_change_1d": None,
+                "dxy_change_1w": None, "dxy_change_1m": None, "rsi_14": None,
+                "above_sma20": None, "above_sma50": None, "above_sma200": None,
+                "reasoning": [], "warnings": [str(exc)], "csi_scores": {},
+                "csi_ranked": [], "usd_rank": -1, "source": "unavailable",
+                "as_of": None, "computed_at": ""}
+
+
+@st.cache_data(show_spinner="Running DXY impact analysis…", ttl=3600)
+def _fx_impact(tickers_key: str) -> dict:
+    """Run DXY impact analysis; cached by ticker list."""
+    tickers = [t.strip() for t in tickers_key.split(",") if t.strip()]
+    try:
+        from quant.fx.dxy_impact import DXYImpactAnalyzer
+        analyzer = DXYImpactAnalyzer()
+        results = analyzer.run(tickers=tickers, period="2y")
+        return {t: r.to_dict() for t, r in results.items()}
+    except Exception as exc:
+        return {"error": str(exc)}
+
+
+def page_fx_intelligence() -> None:
+    st.title("USD & FX Intelligence")
+    st.caption(
+        "Research only. DXY data from Yahoo Finance (DX-Y.NYB). "
+        "Nothing here places or suggests an order."
+    )
+
+    snap = _fx_snapshot()
+
+    if "error" in snap:
+        st.error(f"FX engine error: {snap['error']}")
+        st.info("Ensure `yfinance` and `scipy` are installed in the project venv. "
+                "Run: `.venv\\Scripts\\pip install yfinance scipy`")
+        return
+
+    # ── Section 1: DXY Regime ─────────────────────────────────────────────────
+    st.subheader("1 · USD Regime")
+    regime = snap.get("usd_regime", "NEUTRAL")
+    score = snap.get("usd_score", 0.0)
+    emoji = snap.get("usd_emoji", "🟡")
+    regime_colors = {
+        "STRONG_BULLISH": "green", "MODERATE_BULLISH": "green",
+        "NEUTRAL": "orange",
+        "MODERATE_BEARISH": "red", "STRONG_BEARISH": "red",
+    }
+    color = regime_colors.get(regime, "gray")
+
+    col1, col2, col3, col4, col5 = st.columns(5)
+    col1.metric("USD Regime", f"{emoji} {regime.replace('_', ' ')}")
+    col2.metric("Regime Score", f"{score:+.2f} / ±2.0")
+    col3.metric("DXY Price", f"{snap['dxy_price']:.3f}" if snap.get("dxy_price") else "—")
+    col4.metric("1-Day Δ", f"{snap['dxy_change_1d']:+.2f}%" if snap.get("dxy_change_1d") else "—")
+    col5.metric("1-Week Δ", f"{snap['dxy_change_1w']:+.2f}%" if snap.get("dxy_change_1w") else "—")
+
+    # ── Section 2: DXY Technical ──────────────────────────────────────────────
+    st.subheader("2 · DXY Technical Context")
+    col_a, col_b, col_c, col_d, col_e = st.columns(5)
+    rsi = snap.get("rsi_14")
+    col_a.metric("RSI-14", f"{rsi:.1f}" if rsi else "—")
+    col_b.metric("1-Month Δ", f"{snap['dxy_change_1m']:+.2f}%" if snap.get("dxy_change_1m") else "—")
+
+    def _bool_badge(val: bool | None, true_label: str, false_label: str) -> str:
+        if val is True:
+            return f"✅ {true_label}"
+        if val is False:
+            return f"❌ {false_label}"
+        return "—"
+
+    col_c.metric("vs SMA-20", _bool_badge(snap.get("above_sma20"), "Above", "Below"))
+    col_d.metric("vs SMA-50", _bool_badge(snap.get("above_sma50"), "Above", "Below"))
+    col_e.metric("vs SMA-200", _bool_badge(snap.get("above_sma200"), "Above", "Below"))
+
+    # ── Section 3: Scoring reasoning ─────────────────────────────────────────
+    with st.expander("Scoring reasoning"):
+        for line in snap.get("reasoning", []):
+            st.write(f"• {line}")
+        for w in snap.get("warnings", []):
+            st.warning(w)
+        st.caption(f"Source: {snap.get('source', '—')} | As of: {snap.get('as_of', '—')}")
+
+    # ── Section 4: Currency Strength Index ───────────────────────────────────
+    st.subheader("3 · Currency Strength Index (8 Majors)")
+    csi = snap.get("csi_scores", {})
+    ranked = snap.get("csi_ranked", [])
+    usd_rank = snap.get("usd_rank", -1)
+
+    if csi:
+        csi_df = pd.DataFrame([
+            {"Currency": c, "CSI Score (0-100)": round(csi.get(c, 0), 1),
+             "Rank": ranked.index(c) + 1 if c in ranked else "—"}
+            for c in (ranked if ranked else sorted(csi.keys()))
+        ])
+        st.dataframe(
+            csi_df.style.background_gradient(subset=["CSI Score (0-100)"],
+                                              cmap="RdYlGn", vmin=0, vmax=100),
+            use_container_width=True, hide_index=True,
+        )
+        st.caption(f"USD rank: #{usd_rank} of 8 majors")
+    else:
+        st.info("Currency strength data not available.")
+
+    # ── Section 5: DXY Impact Analysis ───────────────────────────────────────
+    st.subheader("4 · DXY Impact on US Equities")
+
+    from quant.fx.dxy_impact import DEFAULT_TICKERS
+    default_tickers_str = ",".join(DEFAULT_TICKERS[:8])
+    ticker_input = st.text_input(
+        "Tickers (comma separated)", value=default_tickers_str,
+        help="Analyse DXY correlation for these symbols",
+    )
+
+    if st.button("Run DXY Impact Analysis", type="primary"):
+        with st.spinner("Downloading 2 years of data and running correlations…"):
+            impact = _fx_impact(ticker_input)
+
+        if "error" in impact:
+            st.error(f"Impact analysis failed: {impact['error']}")
+        else:
+            rows = []
+            for ticker, data in sorted(impact.items()):
+                corr_60 = next(
+                    (r for r in data.get("correlation_rows", []) if r["window"] == 60), None
+                )
+                rows.append({
+                    "Ticker": ticker,
+                    "Sector": data.get("sector", "—"),
+                    "Exposure": data.get("exposure_label", "—"),
+                    "Score": round(data.get("exposure_score", 0), 3),
+                    "Pearson (60d)": round(corr_60["pearson"], 3) if corr_60 and corr_60.get("pearson") else None,
+                    "Beta/DXY (60d)": round(corr_60["beta_to_dxy"], 3) if corr_60 and corr_60.get("beta_to_dxy") else None,
+                    "R² (60d)": round(corr_60["r_squared"], 3) if corr_60 and corr_60.get("r_squared") else None,
+                    "N bars": data.get("n_bars", 0),
+                })
+            impact_df = pd.DataFrame(rows)
+
+            def _color_exposure(val: str) -> str:
+                if "Negative" in val:
+                    return "color: red"
+                if "Positive" in val:
+                    return "color: green"
+                return ""
+
+            st.dataframe(
+                impact_df.style.applymap(_color_exposure, subset=["Exposure"]).format(
+                    {"Score": "{:+.3f}", "Pearson (60d)": "{:.3f}",
+                     "Beta/DXY (60d)": "{:.3f}", "R² (60d)": "{:.3f}"}
+                ),
+                use_container_width=True, hide_index=True,
+            )
+
+            # ── Section 6: Scenario simulator ────────────────────────────────
+            st.subheader("5 · Scenario Simulator")
+            st.caption("Impact on selected stock if DXY moves by:")
+            tickers_list = sorted(impact.keys())
+            sel_ticker = st.selectbox("Stock", tickers_list)
+            sel_data = impact[sel_ticker]
+            scenarios = sel_data.get("scenario_impact", {})
+            if scenarios:
+                scen_rows = [
+                    {"DXY Move": k.replace("dxy_", "DXY ").replace("_", " %→ "),
+                     "Estimated Equity Impact (%)": v}
+                    for k, v in scenarios.items() if v is not None
+                ]
+                st.dataframe(
+                    pd.DataFrame(scen_rows).style.format(
+                        {"Estimated Equity Impact (%)": "{:+.2f}%"}
+                    ),
+                    use_container_width=True, hide_index=True,
+                )
+            else:
+                st.info("No scenario data (need beta estimate from 60-day window).")
+
+    # ── Section 7: Data freshness ─────────────────────────────────────────────
+    st.subheader("6 · Data Freshness")
+    with st.expander("Check FX data integrity"):
+        from quant.fx.data_integrity import validate_dxy_snapshot
+        from quant.fx.integration import fx_intelligence_snapshot as _snap_fn
+        try:
+            dxy_snap_dict: dict = {}
+            if snap.get("dxy_price"):
+                dxy_snap_dict = {
+                    "price": snap["dxy_price"],
+                    "source": snap.get("source", ""),
+                    "as_of": snap.get("as_of", ""),
+                    "stale": False,
+                }
+            result = validate_dxy_snapshot(dxy_snap_dict)
+            if result.passed:
+                st.success(result.summary())
+            else:
+                st.error(result.summary())
+            for c in result.checks:
+                st.write(f"✅ {c}")
+            for w in result.warnings:
+                st.warning(w)
+            for e in result.errors:
+                st.error(e)
+        except Exception as exc:
+            st.error(f"Integrity check failed: {exc}")
+
+
 # ── Router ────────────────────────────────────────────────────────────────────
 
 def main() -> None:
@@ -659,6 +872,9 @@ def main() -> None:
     page = st.sidebar.radio("Page", PAGES)
     st.sidebar.divider()
 
+    if page == "USD & FX Intelligence":
+        page_fx_intelligence()
+        return
     if page == "Portfolio":
         page_portfolio()
     elif page == "Weekly Review":
