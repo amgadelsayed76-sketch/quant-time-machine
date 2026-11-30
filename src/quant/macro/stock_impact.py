@@ -19,6 +19,7 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
+from quant.data.providers import YFinanceProvider
 
 logger = logging.getLogger(__name__)
 
@@ -294,19 +295,14 @@ class StockImpactEngine:
         tickers: Optional[list[str]] = None,
         period: str = "2y",
     ) -> None:
-        """Convenience: load multiple ticker prices from yfinance."""
-        try:
-            import yfinance as yf
-        except ImportError:
-            logger.error("yfinance not installed")
-            return
-
+        """Convenience: load multiple ticker prices via YFinanceProvider."""
+        provider = YFinanceProvider()
         tickers = tickers or PORTFOLIO_TICKERS
         for ticker in tickers:
             try:
-                df = yf.download(ticker, period=period, progress=False, auto_adjust=True)
-                if not df.empty:
-                    close = df["Close"].squeeze().dropna()
+                df = provider.fetch_ohlcv(symbol=ticker, interval="1d", period=period)
+                if not df.empty and "close" in df.columns:
+                    close = df["close"].squeeze().dropna()
                     self.set_prices(ticker, close)
                     logger.info("Loaded %d bars for %s", len(close), ticker)
             except Exception as exc:
@@ -327,19 +323,14 @@ class StockImpactEngine:
                 logger.warning("Failed to load %s from FRED: %s", factor, exc)
 
     def load_macro_from_yfinance(self) -> None:
-        """Load DXY and VIX from yfinance."""
-        try:
-            import yfinance as yf
-        except ImportError:
-            logger.error("yfinance not installed")
-            return
-
+        """Load DXY, VIX, and WTI macro series via YFinanceProvider."""
+        provider = YFinanceProvider()
         yf_map = {"DXY": "DX-Y.NYB", "VIX": "^VIX", "WTI": "CL=F"}
         for factor, ticker in yf_map.items():
             try:
-                df = yf.download(ticker, period="2y", progress=False, auto_adjust=True)
-                if not df.empty:
-                    close = df["Close"].squeeze().dropna()
+                df = provider.fetch_ohlcv(symbol=ticker, interval="1d", period="2y")
+                if not df.empty and "close" in df.columns:
+                    close = df["close"].squeeze().dropna()
                     self.set_macro_factor(factor, close)
             except Exception as exc:
                 logger.warning("Failed to load %s (%s): %s", factor, ticker, exc)

@@ -1,10 +1,10 @@
-# Streamlit config — works both locally and on Streamlit Cloud.
+# Streamlit config — local and Streamlit Cloud.
 # Local: start with `streamlit run dashboard/app.py` (or via .claude/launch.json).
-# Cloud: Streamlit Cloud manages network binding; address must NOT be pinned to 127.0.0.1.
-# Security note: on Streamlit Cloud the platform itself provides network isolation;
-# locally you can restrict to loopback by passing --server.address 127.0.0.1 on the CLI.
+# address = "127.0.0.1" is the local security default; Streamlit Cloud ignores it and
+# uses its own network isolation — no conflict between environments.
 [server]
 headless = true                # suppress the "External URL" banner
+address = "127.0.0.1"         # loopback only — prevents LAN exposure; Streamlit Cloud overrides this automatically
 enableXsrfProtection = true    # keep CSRF protection on (the default; stated so nobody turns it off)
 enableCORS = true              # keep (the default)
 maxUploadSize = 20             # MB — the dashboard uploads CSVs only

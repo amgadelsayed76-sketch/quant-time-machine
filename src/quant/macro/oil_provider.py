@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 import pandas as pd
+from quant.data.providers import YFinanceProvider
 
 logger = logging.getLogger(__name__)
 
@@ -93,18 +94,11 @@ class OilProvider:
     """Oil & Gas price provider using yfinance as primary source."""
 
     def __init__(self) -> None:
-        try:
-            import yfinance as yf
-            self._yf = yf
-        except ImportError:
-            logger.error("yfinance not installed — pip install yfinance")
-            self._yf = None
+        self._provider = YFinanceProvider()
 
     def _fetch(self, ticker: str, period: str = "5d") -> Optional[pd.DataFrame]:
-        if self._yf is None:
-            return None
         try:
-            df = self._yf.download(ticker, period=period, progress=False, auto_adjust=True)
+            df = self._provider.fetch_ohlcv(symbol=ticker, interval="1d", period=period)
             if df.empty:
                 logger.warning("OilProvider: no data for %s", ticker)
                 return None
@@ -125,7 +119,7 @@ class OilProvider:
         df = self._fetch(ticker, period)
         if df is None:
             return pd.Series(name=name, dtype=float)
-        close = df["Close"].squeeze()
+        close = df["close"].squeeze()
         close.name = name
         return close.dropna()
 
@@ -144,7 +138,7 @@ class OilProvider:
             if df is None:
                 warnings.append(f"{name}: data unavailable")
                 continue
-            closes = df["Close"].squeeze().dropna()
+            closes = df["close"].squeeze().dropna()
             if len(closes) < 2:
                 warnings.append(f"{name}: insufficient data")
                 continue

@@ -60,3 +60,22 @@ htmlcov/
 
 # ── Build / packaging ─────────────────────────────────────────────────────────
 *.whl
+
+.vercel
+.env*
+
+# ── Large generated files ──────────────────────────────────────────────────────
+platform_review_bundle.zip
+requirements-lock.txt
+requirements.lock
+
+# ── External trader state (runtime, not source) ────────────────────────────────
+trader/
+
+# ── Raw data CSVs (large, regenerable via python -m quant.data.yahoo) ──────────
+data/raw/
+
+# ── QTM audit / results (auto-generated) ──────────────────────────────────────
+AUDIT_REPORT/
+qtm_results/
+integration/

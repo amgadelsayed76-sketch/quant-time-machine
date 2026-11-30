@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 import pandas as pd
-import yfinance as yf
+from quant.data.providers import YFinanceProvider
 
 logger = logging.getLogger(__name__)
 
@@ -174,30 +174,24 @@ class CurrencyStrengthProvider:
             return self._cached_df
 
         tickers = [t for t, _, _ in _PAIRS]
-        logger.info("CurrencyStrength: downloading %d FX pairs", len(tickers))
+        logger.info("CurrencyStrength: downloading %d FX pairs via YFinanceProvider", len(tickers))
 
-        raw = yf.download(
-            tickers,
-            period="3mo",
-            interval="1d",
-            auto_adjust=True,
-            progress=False,
-            threads=True,
-        )
+        provider = YFinanceProvider()
+        pair_series: dict[str, pd.Series] = {}
+        for ticker in tickers:
+            try:
+                df = provider.fetch_ohlcv(symbol=ticker, interval="1d", period="3mo")
+                if not df.empty and "close" in df.columns:
+                    col_name = ticker.replace("=X", "")
+                    pair_series[col_name] = df["close"].dropna()
+            except Exception as exc:
+                logger.debug("CurrencyStrength: skipping %s: %s", ticker, exc)
 
-        if raw.empty:
-            logger.warning("CurrencyStrength: yf.download returned empty data")
+        if not pair_series:
+            logger.warning("CurrencyStrength: no FX pair data fetched")
             return pd.DataFrame()
 
-        # yfinance multi-ticker download: ("Close", "EURUSD=X") structure
-        if isinstance(raw.columns, pd.MultiIndex):
-            closes = raw["Close"] if "Close" in raw.columns.get_level_values(0) else raw["close"]
-        else:
-            closes = raw
-
-        closes = closes.dropna(how="all")
-        closes.columns = [c.replace("=X", "") for c in closes.columns]
-
+        closes = pd.DataFrame(pair_series).dropna(how="all")
         self._cached_df = closes
         self._cached_at = now
         logger.info("CurrencyStrength: %d bars × %d pairs loaded", len(closes), len(closes.columns))

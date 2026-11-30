@@ -16,8 +16,8 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
 from scipy import stats
+from quant.data.providers import YFinanceProvider
 
 from .dxy_provider import DXYProvider, DataQualityError
 
@@ -167,34 +167,19 @@ class DXYImpactAnalyzer:
 
     @staticmethod
     def _fetch_equities(tickers: list[str], period: str) -> dict[str, pd.Series]:
-        """Batch-fetch daily closes for all equities."""
-        try:
-            raw = yf.download(
-                tickers,
-                period=period,
-                interval="1d",
-                auto_adjust=True,
-                progress=False,
-                threads=True,
-            )
-            if raw.empty:
-                return {}
-
-            if isinstance(raw.columns, pd.MultiIndex):
-                closes = raw["Close"]
-            else:
-                closes = raw[["Close"]].rename(columns={"Close": tickers[0]}) if len(tickers) == 1 else raw
-
-            result = {}
-            for t in tickers:
-                if t in closes.columns:
-                    s = closes[t].dropna()
+        """Batch-fetch daily closes for all equities via YFinanceProvider."""
+        provider = YFinanceProvider()
+        result: dict[str, pd.Series] = {}
+        for t in tickers:
+            try:
+                df = provider.fetch_ohlcv(symbol=t, interval="1d", period=period)
+                if not df.empty and "close" in df.columns:
+                    s = df["close"].dropna()
                     s.index = pd.to_datetime(s.index, utc=True).normalize()
                     result[t] = s
-            return result
-        except Exception as exc:
-            logger.error("_fetch_equities failed: %s", exc)
-            return {}
+            except Exception as exc:
+                logger.warning("_fetch_equities: failed for %s: %s", t, exc)
+        return result
 
     def _analyse_ticker(
         self,

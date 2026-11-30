@@ -26,13 +26,13 @@ def test_normalize_valid():
 
 def test_normalize_high_lt_low_raises():
     df = _make_df(high=[90.0, 106.0, 104.0])  # first bar: high < low
-    with pytest.raises(AssertionError):
+    with pytest.raises(ValueError):  # QTM-017: raised explicitly so -O never disables it
         normalize(df)
 
 
 def test_normalize_negative_volume_raises():
     df = _make_df(volume=[-1, 2000, 1500])
-    with pytest.raises(AssertionError):
+    with pytest.raises(ValueError):  # QTM-017: raised explicitly so -O never disables it
         normalize(df)
 
 

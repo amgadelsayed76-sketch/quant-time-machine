@@ -9,6 +9,7 @@ from quant.backtesting import (
     STRATEGIES, Backtester, BacktestConfig, compare_strategies, compute_metrics,
     make_signals, run_backtest, walk_forward,
 )
+from quant.backtesting.metrics import InsufficientTradesWarning
 from quant.backtesting.walk_forward import window_bounds
 
 

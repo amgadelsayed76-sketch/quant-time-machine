@@ -13,9 +13,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from quant.backtesting.metrics import MIN_TRADES_FOR_SIGNIFICANCE, compute_metrics
+from quant.backtesting.metrics import (
+    MIN_TRADES_FOR_SIGNIFICANCE,
+    InsufficientTradesWarning,
+    compute_metrics,
+)
 from quant.base import BacktestEngine
-from quant.config import get_risk_config, get_strategies_config
+from quant.config import get_strategies_config, get_validated_risk_config
 
 TRADE_COLUMNS = [
     "entry_time", "exit_time", "entry_price", "exit_price", "shares",
@@ -42,19 +46,18 @@ class BacktestConfig:
 
     @classmethod
     def from_yaml(cls, **overrides: Any) -> "BacktestConfig":
-        """Build from config/risk.yaml and config/strategies.yaml."""
-        cfg = get_risk_config()
-        risk, bt = cfg.get("risk", {}), cfg.get("backtesting", {})
+        """Build from config/risk.yaml (validated) and config/strategies.yaml."""
+        vcfg = get_validated_risk_config()
         defaults = get_strategies_config().get("defaults", {})
         mapping = {
-            "initial_capital": bt.get("initial_capital"),
-            "commission_per_trade": bt.get("commission_per_trade"),
-            "slippage_pct": bt.get("slippage_pct"),
-            "risk_per_trade": risk.get("per_trade_pct"),
-            "max_position_pct": risk.get("max_single_position_pct"),
-            "min_reward_risk": risk.get("min_reward_risk"),
-            "dd_half_size": risk.get("max_portfolio_drawdown_half_size"),
-            "dd_halt": risk.get("max_portfolio_drawdown_halt"),
+            "initial_capital": vcfg.backtesting.initial_capital,
+            "commission_per_trade": vcfg.backtesting.commission_per_trade,
+            "slippage_pct": vcfg.backtesting.slippage_pct,
+            "risk_per_trade": vcfg.risk.per_trade_pct,
+            "max_position_pct": vcfg.risk.max_single_position_pct,
+            "min_reward_risk": vcfg.risk.min_reward_risk,
+            "dd_half_size": vcfg.risk.max_portfolio_drawdown_half_size,
+            "dd_halt": vcfg.risk.max_portfolio_drawdown_halt,
             "entry_parts": defaults.get("entry_parts"),
             "scale_in_drop_pct": defaults.get("scale_in_drop_pct"),
         }
@@ -139,6 +142,7 @@ def run_backtest(
 
     def close_position(i: int, price: float, result: str) -> None:
         nonlocal cash, pos
+        assert pos is not None
         shares = sum(s for _, s in pos["fills"])
         cost = sum(p * s for p, s in pos["fills"])
         commission = fee * (len(pos["fills"]) + 1)
@@ -230,7 +234,7 @@ def run_backtest(
             f"QTM-012: backtest produced only {n_trades} trade(s) "
             f"(minimum for statistical significance: {MIN_TRADES_FOR_SIGNIFICANCE}). "
             "Metrics are unreliable — extend the data window or loosen entry rules.",
-            UserWarning,
+            InsufficientTradesWarning,
             stacklevel=2,
         )
 

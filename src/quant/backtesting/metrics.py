@@ -12,6 +12,16 @@ import pandas as pd
 MIN_TRADES_FOR_SIGNIFICANCE = 30
 
 
+class InsufficientTradesWarning(UserWarning):
+    """QTM-012: backtest produced fewer than MIN_TRADES_FOR_SIGNIFICANCE trades.
+
+    Raised by run_backtest() when a strategy generates too few trades for
+    statistically meaningful metrics.  Callers that intentionally work with
+    short datasets (unit tests, walk-forward sub-windows) may suppress this
+    specific class without hiding other UserWarnings.
+    """
+
+
 # ── Standalone metrics (also used externally) ─────────────────────────────────
 
 def calmar_ratio(equity: pd.Series, periods_per_year: int = 252) -> float:

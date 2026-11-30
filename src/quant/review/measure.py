@@ -277,10 +277,17 @@ def walk_forward_checks(
 ) -> dict:
     grids = grids or DEFAULT_GRIDS
     strategies = strategies or STRATEGIES
-    pooled, by_symbol = {}, {}
+    pooled: dict[str, dict[str, object]] = {}
+    by_symbol: dict[str, dict] = {}
     for name, fn in strategies.items():
         trades, per = [], {}
         for symbol, df in frames.items():
+            if len(df) < MIN_REVIEW_BARS:
+                logger.debug(
+                    "walk_forward_checks: %s skipped — %d bars < MIN_REVIEW_BARS=%d",
+                    symbol, len(df), MIN_REVIEW_BARS,
+                )
+                continue
             wf = walk_forward(df, fn, grids.get(name, {}), cfg)
             m = wf.oos_metrics
             per[symbol] = {k: m[k] for k in ("n_trades", "win_rate", "profit_factor", "expectancy_r",
@@ -316,10 +323,17 @@ def cost_sensitivity(
     strategies = strategies or STRATEGIES
     out: dict[str, dict] = {}
     for label, factor in COST_SCENARIOS.items():
+        # allow_frictionless=True for the "zero" scenario — it is a diagnostic baseline,
+        # not a live strategy, so the frictionless guard must be bypassed intentionally.
         scenario = replace(cfg, commission_per_trade=cfg.commission_per_trade * factor,
-                           slippage_pct=cfg.slippage_pct * factor)
+                           slippage_pct=cfg.slippage_pct * factor,
+                           allow_frictionless=(factor == 0.0))
         for name, fn in strategies.items():
-            parts = [run_backtest(df, fn(df), scenario).trades for df in frames.values()]
+            parts = [
+                run_backtest(df, fn(df), scenario).trades
+                for df in frames.values()
+                if len(df) >= MIN_REVIEW_BARS
+            ]
             t = pd.concat([p for p in parts if len(p)], ignore_index=True) if any(len(p) for p in parts) else None
             out.setdefault(name, {})[label] = (
                 {"n": 0, "avg_r": None, "total_pnl": 0.0} if t is None else
@@ -399,7 +413,7 @@ def run_review(
     review["lookahead_violations"] = lookahead_checks(
         measured, tail=la_tail, step=la_step, start=la_start)
 
-    mc = review["monte_carlo"]
+    mc: dict[str, Any] = review["monte_carlo"]  # type: ignore[assignment]
     review["integrity"] = {
         "monte_carlo_min_paths": mc["paths_when_100_requested"] >= 10_000,
         "monte_carlo_seed_reproducible": mc["same_seed_identical"],

@@ -34,7 +34,7 @@ def load_frames(raw_dir: Path) -> dict[str, pd.DataFrame]:
     frames = {}
     for csv in sorted(raw_dir.glob("*.csv")):
         try:
-            frames[csv.stem.upper()] = load_ohlcv_csv(csv)
+            frames[csv.stem.upper()] = load_ohlcv_csv(str(csv))
         except ValueError as exc:
             logger.error("skipping %s: %s", csv.name, exc)
     return frames

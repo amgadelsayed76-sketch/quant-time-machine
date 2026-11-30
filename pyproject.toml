@@ -16,6 +16,7 @@ dependencies = [
     # Data providers  (sseclient-py is installed anyway as a dependency of alpaca-py)
     "alpaca-py>=0.13",
     "requests>=2.31",
+    "yfinance>=0.2",
 
     # Configuration & environment
     "pyyaml>=6.0",
@@ -47,6 +48,7 @@ dev = [
     "pytest>=7.4",
     "pytest-cov>=4.1",
     "ruff>=0.1",
+    "mypy>=1.0",
     "ipykernel>=6.27",
 ]
 
@@ -61,7 +63,59 @@ target-version = "py311"
 select = ["E", "F", "I", "UP"]
 ignore = ["E501"]
 
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = false
+
+[[tool.mypy.overrides]]
+# alpaca-py SDK has incomplete stubs (union-attr, arg-type)
+module = "quant.data.alpaca"
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+# requests params type is overly strict for dict[str, object]
+module = "quant.data.massive"
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+# MT5 provider: third-party SDK with no stubs
+module = "quant.data.mt5_provider"
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+# Pydantic v1 @validator decorator patterns not supported in mypy 2.x
+module = ["quant.models.position", "quant.models.trade", "quant.models.level"]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+# Pre-existing: measure.py has mixed-type dicts and legacy SimConfig kwargs
+module = "quant.review.measure"
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+# Pre-existing type issues in secondary modules
+module = [
+    "quant.risk.engine",
+    "quant.macro.scenario_sim",
+    "quant.validation.rolling_window",
+    "quant.review.compare",
+    "quant.alerts.alert_engine",
+    "quant.levels.fibonacci",
+    "quant.levels.consensus",
+    "quant.levels.bootstrap_levels",
+    "quant.simulation.regime",
+    "quant.simulation.time_to_target",
+    "quant.data.ibkr_import",
+    "quant.simulation.monte_carlo",
+    "quant.simulation.scenarios",
+    "quant.validation.sensitivity",
+]
+ignore_errors = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
-filterwarnings = ["ignore::DeprecationWarning"]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]

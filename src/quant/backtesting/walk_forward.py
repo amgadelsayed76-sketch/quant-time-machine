@@ -10,11 +10,14 @@ import pandas as pd
 from quant.backtesting.engine import (
     TRADE_COLUMNS, BacktestConfig, BacktestResult, run_backtest,
 )
-from quant.backtesting.metrics import compute_metrics
+from quant.backtesting.metrics import MIN_TRADES_FOR_SIGNIFICANCE, compute_metrics
 from quant.backtesting.strategies import StrategyFn
-from quant.config import get_risk_config
+from quant.config import get_validated_risk_config
 
 MIN_OOS_BARS = 20
+# A walk-forward sub-window must have at least this many bars to reach
+# MIN_TRADES_FOR_SIGNIFICANCE; below this the backtest is meaningless.
+_MIN_SLICE_BARS = MIN_TRADES_FOR_SIGNIFICANCE
 
 
 @dataclass
@@ -117,11 +120,11 @@ def walk_forward(
     """
     if not 0.0 < final_oos_pct < 1.0:
         raise ValueError("final_oos_pct must be between 0 and 1")
-    wf_cfg = get_risk_config().get("walk_forward", {})
-    n_windows = n_windows or wf_cfg.get("windows", 5)
-    in_sample_pct = in_sample_pct or wf_cfg.get("in_sample_pct", 0.70)
+    wf = get_validated_risk_config().walk_forward
+    n_windows = n_windows or wf.windows
+    in_sample_pct = in_sample_pct or wf.in_sample_pct
     if min_trades is None:
-        min_trades = wf_cfg.get("min_trades_per_window", 10)
+        min_trades = wf.min_trades_per_window
     config = config or BacktestConfig()
     param_grid = param_grid or {}
 
@@ -135,7 +138,23 @@ def walk_forward(
     signal_sets = [strategy(df, **params) for params in combos]
 
     def backtest(k: int, start: int, end: int) -> BacktestResult:
-        return run_backtest(df.iloc[start:end], signal_sets[k].iloc[start:end], config)
+        slice_df = df.iloc[start:end]
+        if len(slice_df) < _MIN_SLICE_BARS:
+            # Slice too short to yield significant trades — return empty result
+            # rather than calling run_backtest and triggering QTM-012.
+            empty_trades = pd.DataFrame(columns=TRADE_COLUMNS)
+            empty_equity = pd.Series(
+                dtype=float,
+                index=slice_df.index[:0],
+                name="equity",
+            )
+            return BacktestResult(
+                trades=empty_trades,
+                equity=empty_equity,
+                metrics=compute_metrics(empty_equity, empty_trades, config.periods_per_year),
+                config=config,
+            )
+        return run_backtest(slice_df, signal_sets[k].iloc[start:end], config)
 
     windows: list[WalkForwardWindow] = []
     equity_parts: list[pd.Series] = []

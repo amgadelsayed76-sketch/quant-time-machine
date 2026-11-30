@@ -14,7 +14,10 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 import pandas as pd
-import yfinance as yf
+
+from quant.data.providers import YFinanceProvider
+from quant.data.exceptions import DataUnavailableError
+from quant.data.exceptions import DataQualityError as _NewDataQualityError
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +81,7 @@ class DXYProvider:
     def __init__(self, ticker: str = _YAHOO_DXY_TICKER) -> None:
         self._ticker = ticker
         self._cache: dict[str, pd.DataFrame] = {}
+        self._yf_provider = YFinanceProvider()
 
     # ------------------------------------------------------------------
     # Public API
@@ -120,19 +124,19 @@ class DXYProvider:
 
         logger.info("DXYProvider: fetching %s period=%s interval=%s", self._ticker, period, interval)
 
-        tkr = yf.Ticker(self._ticker)
         try:
-            if start:
-                raw = tkr.history(start=start, end=end or date.today().isoformat(), interval=interval, auto_adjust=True)
-            else:
-                raw = tkr.history(period=period, interval=interval, auto_adjust=True)
-        except Exception as exc:
+            df = self._yf_provider.fetch_ohlcv(
+                symbol=self._ticker,
+                interval=interval,
+                period=period if not start else None,
+                start=start,
+                end=end,
+            )
+        except (_NewDataQualityError, DataUnavailableError) as exc:
             raise DataQualityError(f"Yahoo Finance fetch failed for {self._ticker}: {exc}") from exc
 
-        if raw is None or raw.empty:
+        if df is None or df.empty:
             raise DataQualityError(f"Yahoo Finance returned empty data for {self._ticker}")
-
-        df = self._normalise(raw)
 
         if validate:
             self._validate(df, source="yahoo")
@@ -416,11 +420,13 @@ class CombinedDXYProvider:
         tuple[pd.DataFrame, str]
             DataFrame with open/high/low/close columns and source label.
         """
+        yahoo_exc: Exception | None = None
         try:
             df = self._yahoo.get_history(period=period, interval=interval)
             return df, "yahoo_dxy"
         except Exception as exc:
             logger.warning("CombinedDXY: Yahoo failed (%s), trying synthetic", exc)
+            yahoo_exc = exc  # save before Python 3 deletes it at except-block exit
 
         try:
             synth = self._synthetic.get_synthetic_dxy(timeframe=interval)
@@ -434,7 +440,7 @@ class CombinedDXYProvider:
             })
             return df, "synthetic_dxy"
         except Exception as exc2:
-            raise DataQualityError(f"Both DXY sources failed. Yahoo: {exc}; Synthetic: {exc2}") from exc2
+            raise DataQualityError(f"Both DXY sources failed. Yahoo: {yahoo_exc}; Synthetic: {exc2}") from exc2
 
     def get_snapshot(self) -> dict:
         """Get latest DXY snapshot from best available source."""
