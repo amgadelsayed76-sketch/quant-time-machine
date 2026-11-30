@@ -1,45 +1,44 @@
-import yahooFinance from 'yahoo-finance2';
+import { fetchChart } from '../../lib/yahoo';
 import { computeEMA } from '../../lib/indicators';
 
 export default async function handler(req, res) {
-  const { symbol, days = '180' } = req.query;
+  const symbol = (req.query.symbol || '').trim().toUpperCase();
   if (!symbol) return res.status(400).json({ error: 'symbol required' });
 
+  const days = parseInt(req.query.days || '180', 10);
+  const range = days <= 30 ? '1mo' : days <= 90 ? '3mo' : days <= 180 ? '6mo' : '1y';
+
   try {
-    const quotes = await yahooFinance.historical(symbol.toUpperCase(), {
-      period1: new Date(Date.now() - parseInt(days) * 24 * 60 * 60 * 1000),
-      interval: '1d',
+    const bars = await fetchChart(symbol, range, '1d');
+    if (!bars || bars.length < 5) return res.status(404).json({ error: 'no data' });
+
+    const closes = bars.map(b => b.close);
+    const ema20series = closes.map((_, i) => {
+      const slice = closes.slice(0, i + 1);
+      return slice.length >= 2 ? computeEMA(slice, 20) : null;
+    });
+    const ema50series = closes.map((_, i) => {
+      const slice = closes.slice(0, i + 1);
+      return slice.length >= 2 ? computeEMA(slice, 50) : null;
+    });
+    const ema200series = closes.map((_, i) => {
+      const slice = closes.slice(0, i + 1);
+      return slice.length >= 2 ? computeEMA(slice, 200) : null;
     });
 
-    if (!quotes || quotes.length === 0) {
-      return res.status(404).json({ error: 'no data' });
-    }
-
-    const closes = quotes.map(q => q.close);
-
-    // Compute EMA series for each bar
-    const ema20Series = [], ema50Series = [], ema200Series = [];
-    for (let i = 0; i < closes.length; i++) {
-      const slice = closes.slice(0, i + 1);
-      ema20Series.push(slice.length >= 20 ? computeEMA(slice, 20) : null);
-      ema50Series.push(slice.length >= 50 ? computeEMA(slice, 50) : null);
-      ema200Series.push(slice.length >= 200 ? computeEMA(slice, 200) : null);
-    }
-
-    const bars = quotes.map((q, i) => ({
-      date: q.date.toISOString().slice(0, 10),
-      open: +q.open.toFixed(2),
-      high: +q.high.toFixed(2),
-      low: +q.low.toFixed(2),
-      close: +q.close.toFixed(2),
-      volume: q.volume,
-      ema20: ema20Series[i] ? +ema20Series[i].toFixed(2) : null,
-      ema50: ema50Series[i] ? +ema50Series[i].toFixed(2) : null,
-      ema200: ema200Series[i] ? +ema200Series[i].toFixed(2) : null,
+    const enriched = bars.map((b, i) => ({
+      ...b,
+      open: b.open != null ? +b.open.toFixed(2) : null,
+      high: b.high != null ? +b.high.toFixed(2) : null,
+      low: b.low != null ? +b.low.toFixed(2) : null,
+      close: +b.close.toFixed(2),
+      ema20: ema20series[i] ? +ema20series[i].toFixed(2) : null,
+      ema50: ema50series[i] ? +ema50series[i].toFixed(2) : null,
+      ema200: ema200series[i] ? +ema200series[i].toFixed(2) : null,
     }));
 
-    res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
-    res.json({ symbol: symbol.toUpperCase(), bars });
+    res.setHeader('Cache-Control', 's-maxage=120, stale-while-revalidate=300');
+    res.json({ symbol, bars: enriched });
   } catch (e) {
     res.status(500).json({ error: String(e.message || e) });
   }
